@@ -129,22 +129,47 @@ if menu == "Phishing URL Detector":
 
 
     # -----------------------
-    # Dataset (Sample)
+    # Dataset (Real CSV) - FIXED
     # -----------------------
-    data = {
-        "url": [
-            "https://google.com",
-            "http://secure-login.com",
-            "https://account-update.online",
-            "https://192.168.1.1/login",
-            "https://example.com",
-            "http://bank.verify-info.xyz",
-            "https://bit.ly/3xyz"
-        ],
-        "label": [0, 1, 1, 1, 0, 1, 1]
-    }
+    df = pd.read_csv("processed_urls.csv")
 
-    df = pd.DataFrame(data)
+    # Normalize column names
+    df.columns = [c.lower().strip() for c in df.columns]
+
+    # Auto-detect URL column
+    url_col = None
+    for c in df.columns:
+        if "url" in c or "link" in c or "website" in c:
+            url_col = c
+            break
+
+    # Auto-detect label column
+    label_col = None
+    for c in df.columns:
+        if c in ["label", "class", "result", "is_phishing", "type"]:
+            label_col = c
+            break
+
+    # Safety check
+    if url_col is None or label_col is None:
+        st.error("❌ Could not detect URL or Label column in dataset")
+        st.stop()
+
+    # Rename to standard names
+    df.rename(columns={url_col: "url", label_col: "label"}, inplace=True)
+
+    # Clean data
+    df["url"] = df["url"].astype(str)
+    df = df.dropna(subset=["url", "label"])
+
+    # Normalize labels if needed
+    df["label"] = df["label"].replace({
+        "phishing": 1,
+        "legitimate": 0,
+        -1: 1
+    }).astype(int)
+
+    # Feature extraction
     X = pd.DataFrame([extract_features(u) for u in df["url"]])
     y = df["label"]
 
